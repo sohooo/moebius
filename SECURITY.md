@@ -3,10 +3,13 @@
 ## Supported releases
 
 Current source is rebuilt weekly with fresh stable OS packages and scanned;
-this does not automatically publish a release. Only the newest non-prerelease
-version is supported and scanned daily on both
-Linux architectures. Fixes ship in new patch releases; published versions are
-not silently replaced. Watch the `security` workflow and enable Actions failure
+this weekly source check does not publish. The newest application release and its
+newest published container revision are supported and scanned daily on both Linux
+architectures. Fixable HIGH/CRITICAL OS findings trigger a fresh build of the
+released source. Both architectures must pass source verification, smoke tests and
+strict vulnerability gates before signing and publishing a new `vX.Y.Z-rN` image.
+Application versions and previous container tags are never silently replaced.
+Go/application dependency updates still require a reviewed application release. Watch the `security` workflow and enable Actions failure
 notifications. Report vulnerabilities privately through GitHub private vulnerability
 reporting when enabled; never post credentials in public issues.
 
@@ -94,3 +97,28 @@ A shell-free hardened image would break this CI contract. A future Docker Harden
 Image migration must preserve the tools, support both architectures, verify registry
 access for fork builds and pass actual GitLab checkout/fetch/report jobs. The default
 image has not been switched to an unvalidated DHI variant.
+
+## Automatic container refreshes
+
+The security workflow resolves the latest application release once, then selects
+its highest published `-rN` revision from GitHub Releases. Container refresh releases
+are not marked Latest; they link back to the application release and describe the
+addressed advisories, source commit, image tag, digest and verification results.
+They do not republish CLI archives or change Go dependencies. Builds use `--pull
+--no-cache`, so Alpine packages are refreshed even when Docker layers were cached.
+
+Attempts are recorded before building, keyed by application release, scanned image
+and normalized HIGH/CRITICAL OS findings (including fixed versions). Identical
+findings do not trigger another automatic attempt while the 90-day artifact history
+is available. New findings, changed fixes or image digests permit another attempt.
+Use a manual security run with `retry_refresh=true` to retry after an infrastructure
+failure or after Alpine mirrors have caught up. Unfixed findings still block
+publication, even when another finding has an available fix. No Go cooldown is bypassed.
+
+A revision Git ref is reserved only after both image scans and signing succeed.
+Reserved revision numbers are never reused, even after partial publication failure.
+If an image was promoted but its GitHub release failed, restore the release notes
+and create the missing release with `--verify-tag --latest=false`; do not rebuild or
+retag that revision. Otherwise retry to allocate the next revision. Monitoring only
+adopts published revisions. The triggering scan can still alert for the old image;
+the next daily scan observes the new revision and clears resolved image findings.

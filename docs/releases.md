@@ -117,3 +117,33 @@ jobs. Build metadata records that checkout's commit. The manual run's signing
 identity ends in `release.yml@refs/heads/master`; use that exact identity instead
 of `release.yml@refs/tags/VERSION` in the verification commands above. The
 release tag and image revision still identify the source being released.
+
+
+## Container security revisions
+
+Daily security monitoring automatically rebuilds the latest released application
+when its published image has fixable HIGH/CRITICAL OS vulnerabilities. A successful
+refresh publishes `ghcr.io/sohooo/moebius:vX.Y.Z-rN` and a GitHub release describing
+the security changes. Both architectures are tested, scanned and signed first.
+Previous tags remain unchanged; update your deployment's pinned tag or digest.
+Application binaries still report `vX.Y.Z`; the OCI image version records `vX.Y.Z-rN`.
+
+Refreshes retain the application source and Go dependencies. They do not replace
+the application release marked Latest or upload new CLI archives. Monitoring follows
+the highest published revision of the latest application release. Failed refreshes
+alert and do not publish a release; identical findings are deduplicated for the
+artifact retention period. To retry unchanged findings explicitly:
+
+```bash
+gh workflow run security.yml --ref master -f retry_refresh=true
+```
+
+Verify refreshed images using the signing identity
+`https://github.com/sohooo/moebius/.github/workflows/security.yml@refs/heads/master`.
+See the [security policy](../SECURITY.md#automatic-container-refreshes) for failure
+recovery and deduplication details.
+
+Application release descriptions include commit summaries since the preceding
+application tag, a full comparison link and download information. Direct commits
+are included even when no pull requests were merged. Container revision tags are
+excluded when choosing the preceding application version.

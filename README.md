@@ -142,10 +142,59 @@ flowchart TD
 
 For single-chart repositories, `møbius` uses a synthetic `chart` cluster and one synthetic release so the same diff, validation, artifact, and GitLab report machinery applies.
 
-## Releases
+## Releases and Updates
 
-- Go install path: `github.com/sohooo/moebius/cmd/mobius`
-- GHCR image: `ghcr.io/sohooo/moebius:vX.Y.Z`
-- GitHub Releases attach CLI archives and `checksums.txt`
+### Application releases
 
-Maintainer and release details are in [docs/releases.md](docs/releases.md).
+Maintainers verify changes with `make schema-verify verify vulncheck`, then create
+and push a semver tag such as `vX.Y.Z`. The release workflow tests and scans the
+artifacts before publishing:
+
+- CLI archives for Linux and macOS on amd64 and arm64, with checksums, SBOMs and a checksum-signature bundle.
+- A signed container image at `ghcr.io/sohooo/moebius:vX.Y.Z` for linux/amd64 and linux/arm64.
+- A [GitHub release](https://github.com/sohooo/moebius/releases) with commit summaries, a full changelog link and download details.
+
+The CLI can also be installed with
+`go install github.com/sohooo/moebius/cmd/mobius@vX.Y.Z`.
+
+### Automatic container security updates
+
+Daily monitoring scans the latest application release's newest published container
+revision. When Trivy finds HIGH/CRITICAL OS vulnerabilities with available fixes,
+the security workflow rebuilds the released source with fresh stable Alpine
+packages. Both architectures must pass source verification, smoke tests and strict
+vulnerability scans before the image is signed and published.
+
+Successful refreshes receive a new tag: `vX.Y.Z-r1`, then `vX.Y.Z-r2`, and so on.
+Previous tags remain unchanged. Each refresh gets a GitHub release describing the
+addressed advisories, source commit and image digest. It does not replace the
+application release marked **Latest**, change Go dependencies or republish CLI
+archives. The binary still reports application version `vX.Y.Z`.
+
+**Update your deployment's pinned image tag or digest to adopt a refresh.** For
+example, use `ghcr.io/sohooo/moebius:vX.Y.Z-r1` once that revision is published.
+Existing deployments do not switch automatically.
+
+Failed refreshes alert without publishing an approved revision. Identical findings
+are deduplicated while attempt history is available; changed findings or available
+fixes can trigger another attempt. To explicitly retry unchanged findings:
+
+```bash
+gh workflow run security.yml --ref master -f retry_refresh=true
+```
+
+Monitoring also rebuilds current source weekly as a separate check; that weekly
+build is not published. Unchanged findings remain visible in scan reports, with
+weekly reminders, so a green monitoring run does not necessarily mean the image
+has no vulnerabilities.
+
+### Dependency updates
+
+When the Renovate GitHub App is enabled, it proposes Go, Docker, GitHub Actions and
+scanner updates weekly, with a seven-day cooldown and manual review. Automerge is
+disabled. Application and Go dependency fixes ship through a new application
+release; automatic container refreshes only update OS packages.
+
+See the [release guide](docs/releases.md) for publication, signature verification
+and recovery instructions, and the [security policy](SECURITY.md) for supported
+versions, update rules and monitoring behavior.
