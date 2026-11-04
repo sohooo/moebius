@@ -4,6 +4,11 @@ on:
     - cron: '23 5 * * *'
     - cron: '35 6 * * 1'
   workflow_dispatch:
+    inputs:
+      retry_refresh:
+        description: Retry unchanged OS findings after a failed refresh
+        type: boolean
+        default: false
 concurrency:
   group: security-monitor
   cancel-in-progress: false
@@ -13,7 +18,21 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   SECURITY_MONITOR_ONLY: true
 jobs:
+  resolve:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.release.outputs.base }}
+      current: ${{ steps.release.outputs.current }}
+      revision: ${{ steps.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/security/refresh.py resolve
   published-image:
+    needs: resolve
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -27,9 +46,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ghcr.io/sohooo/moebius
+          TAG: ${{ needs.resolve.outputs.current }}
         run: |
           set -euo pipefail
-          tag=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          tag="$TAG"
           digest=$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')
           echo "IMAGE_REF=${IMAGE}@${digest}" >> "$GITHUB_ENV"
           mkdir -p reports
@@ -116,3 +136,77 @@ jobs:
         run: |
           echo '::error::Security findings require attention. See the job summary and scan artifacts.'
           exit 1
+  plan-refresh:
+    needs: [resolve, published-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      refresh: ${{ steps.plan.outputs.refresh }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: published-image-*
+          path: reports
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_TAG: ${{ needs.resolve.outputs.base }}
+          RETRY_REFRESH: ${{ inputs.retry_refresh || false }}
+        run: python3 scripts/security/refresh.py plan
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: security-refresh-state
+          path: refresh-state/
+          retention-days: 90
+          if-no-files-found: error
+  refresh:
+    needs: [resolve, plan-refresh]
+    if: needs.plan-refresh.outputs.refresh == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    env:
+      SECURITY_MONITOR_ONLY: false
+      BASE_TAG: ${{ needs.resolve.outputs.base }}
+      REVISION_TAG: ${{ needs.resolve.outputs.revision }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        id: source
+        with:
+          ref: refs/tags/${{ env.BASE_TAG }}
+          path: release-source
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: release-source/go.mod
+      - name: Verify released source
+        working-directory: release-source
+        run: make schema-verify verify vulncheck
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: security-refresh-state
+          path: refresh-state
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: ./.github/actions/security-tools
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build, scan, sign and publish a new container revision
+        env:
+          COMMIT: ${{ steps.source.outputs.commit }}
+        run: bash scripts/security/publish-refresh.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: refresh-security-reports
+          path: reports/

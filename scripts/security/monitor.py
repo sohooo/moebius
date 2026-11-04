@@ -91,7 +91,7 @@ def gh_json(endpoint):
     return json.loads(subprocess.check_output(['gh', 'api', endpoint]))
 
 
-def load_previous(repo, run_id):
+def load_previous(repo, run_id, artifact_name="security-monitor-state"):
     # Only trust scheduled/manual runs of this workflow on master, never PR artifacts.
     runs = gh_json(f'repos/{repo}/actions/workflows/security.yml/runs?status=completed&branch=master&per_page=100')['workflow_runs']
     for run in runs:
@@ -99,7 +99,7 @@ def load_previous(repo, run_id):
             continue
         artifacts = gh_json(f'repos/{repo}/actions/runs/{run["id"]}/artifacts')['artifacts']
         for artifact in artifacts:
-            if artifact['name'] != 'security-monitor-state' or artifact['expired']:
+            if artifact['name'] != artifact_name or artifact['expired']:
                 continue
             archive = subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/artifacts/{artifact["id"]}/zip'])
             with zipfile.ZipFile(io.BytesIO(archive)) as z:
