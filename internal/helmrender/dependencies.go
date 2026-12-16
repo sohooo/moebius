@@ -1,6 +1,7 @@
 package helmrender
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -44,7 +45,7 @@ func (r *Renderer) loadLocalChart(root, chartRef string) (*chart.Chart, error) {
 	// Helm also refreshes and loads indexes for unrelated user repositories.
 	repositories := repo.NewFile()
 	configured, err := repo.LoadFile(settings.RepositoryConfig)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	if configured != nil {

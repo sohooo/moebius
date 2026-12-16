@@ -326,6 +326,7 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 func TestRenderBuildsMissingLocalDependenciesWithoutChangingSource(t *testing.T) {
+	t.Setenv("HELM_REPOSITORY_CONFIG", filepath.Join(t.TempDir(), "missing-repositories.yaml"))
 	root := t.TempDir()
 	writeChart(t, filepath.Join(root, "app"), nil, "")
 	writeFile(t, filepath.Join(root, "app/Chart.yaml"), "apiVersion: v2\nname: app\nversion: 0.1.0\ndependencies:\n  - name: app\n    alias: child\n    version: 0.1.0\n    repository: file://../child\n")

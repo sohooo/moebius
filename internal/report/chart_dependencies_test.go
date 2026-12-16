@@ -14,6 +14,7 @@ import (
 )
 
 func TestBuildChartModeResolvesBaselineDependencies(t *testing.T) {
+	t.Setenv("HELM_REPOSITORY_CONFIG", filepath.Join(t.TempDir(), "missing-repositories.yaml"))
 	for _, chartPath := range []string{".", "app"} {
 		for _, changeDependency := range []bool{false, true} {
 			name := chartPath + "/unchanged-dependency"
