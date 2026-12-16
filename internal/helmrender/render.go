@@ -148,7 +148,7 @@ func (r *Renderer) loadChart(root string, chartRef string, repoURL string, targe
 		return loader.Load(chartPath)
 	}
 
-	return loader.Load(filepath.Join(root, chartRef))
+	return r.loadLocalChart(root, chartRef)
 }
 
 func renderChart(ch *chart.Chart, values chartutil.Values) (string, error) {

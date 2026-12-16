@@ -324,3 +324,53 @@ func writeFile(t *testing.T, path, content string) {
 		t.Fatalf("write %s: %v", path, err)
 	}
 }
+
+func TestRenderBuildsMissingLocalDependenciesWithoutChangingSource(t *testing.T) {
+	root := t.TempDir()
+	writeChart(t, filepath.Join(root, "app"), nil, "")
+	writeFile(t, filepath.Join(root, "app/Chart.yaml"), "apiVersion: v2\nname: app\nversion: 0.1.0\ndependencies:\n  - name: app\n    alias: child\n    version: 0.1.0\n    repository: file://../child\n")
+	writeChart(t, filepath.Join(root, "child"), map[string]string{"templates/cm.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: child\n"}, "")
+	rendered, err := New(t.TempDir()).Render(root, "app", "", "", "test", "default", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rendered, "name: child") {
+		t.Fatalf("missing dependency: %s", rendered)
+	}
+	for _, path := range []string{"app/Chart.lock", "app/charts"} {
+		if _, err := os.Stat(filepath.Join(root, path)); !os.IsNotExist(err) {
+			t.Fatalf("source %s modified: %v", path, err)
+		}
+	}
+}
+
+func TestRenderMissingDependenciesFailInsteadOfSilentlyOmittingResources(t *testing.T) {
+	for _, repository := range []string{"", "file://../missing", "file://../../outside"} {
+		t.Run(repository, func(t *testing.T) {
+			root := t.TempDir()
+			writeChart(t, filepath.Join(root, "app"), nil, "")
+			writeFile(t, filepath.Join(root, "app/Chart.yaml"), "apiVersion: v2\nname: app\nversion: 0.1.0\ndependencies:\n  - name: missing\n    version: 0.1.0\n    repository: '"+repository+"'\n")
+			_, err := New(t.TempDir()).Render(root, "app", "", "", "test", "default", "")
+			if err == nil || !strings.Contains(err.Error(), "dependencies") {
+				t.Fatalf("expected dependency error, got %v", err)
+			}
+		})
+	}
+}
+
+func TestRenderMissingDependenciesRejectsStaleLock(t *testing.T) {
+	root := t.TempDir()
+	writeChart(t, filepath.Join(root, "app"), nil, "")
+	writeFile(t, filepath.Join(root, "app/Chart.yaml"), "apiVersion: v2\nname: app\nversion: 0.1.0\ndependencies:\n  - name: app\n    version: 0.1.0\n    repository: file://../child\n")
+	writeChart(t, filepath.Join(root, "child"), nil, "")
+	lock := "digest: sha256:invalid\ndependencies:\n  - name: app\n    version: 0.1.0\n    repository: file://../child\n"
+	writeFile(t, filepath.Join(root, "app/Chart.lock"), lock)
+	_, err := New(t.TempDir()).Render(root, "app", "", "", "test", "default", "")
+	if err == nil || !strings.Contains(err.Error(), "out of sync") {
+		t.Fatalf("expected stale lock error, got %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "app/Chart.lock"))
+	if err != nil || string(data) != lock {
+		t.Fatalf("source lock modified: %s, %v", data, err)
+	}
+}

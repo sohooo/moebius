@@ -76,7 +76,9 @@ func buildChartModeReport(repo *gitrepo.Repo, repoConfig config.RepoConfig, opts
 		return nil, nil
 	}
 	if baselineExists {
-		if err := repo.WriteDirAtCommit(mergeBase, chartPath, baselineRoot); err != nil {
+		// file:// dependencies may live beside an explicitly selected chart.
+		// Export their revision too, so baseline resolution never reads current sources.
+		if err := repo.WriteDirAtCommit(mergeBase, ".", baselineRoot); err != nil {
 			return nil, err
 		}
 	}

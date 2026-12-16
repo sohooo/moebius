@@ -235,7 +235,8 @@ How to verify:
 
 Fix:
 - make sure the GitLab job has the same Helm repository or registry credentials as the normal render path
-- run `helm dependency update` for local charts that require vendored dependencies
+- commit `Chart.lock` and configure the required Helm repositories; missing local-chart dependencies are built separately for current and baseline revisions
+- ensure older dependency versions remain available for the baseline, or commit vendored dependencies to Git
 - set `targetRevision` for remote and OCI charts
 - use `--render-error-mode warn-skip-release` only when reviewers should still see the rest of the report
 
