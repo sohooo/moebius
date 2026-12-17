@@ -28,6 +28,13 @@ Use it to answer questions like:
 
 Runtime validation uses the committed embedded bundle from [../internal/validate/schemas](../internal/validate/schemas). It does not fetch newer schema versions dynamically, so updating schema coverage requires refreshing and committing the bundle.
 
+Kubernetes schemas are currently pinned to `v1.37.4`. Kubernetes 1.38.0 was
+released on 2026-12-16, but the configured `kubernetes-json-schema` source did
+not yet publish its `v1.38.0-standalone-strict` files when this bundle was
+refreshed. Once those files are available, set the Kubernetes source version
+to `v1.38.0` (or restore `latest`), run the maintenance commands below, and
+review the lock file and generated schemas before committing.
+
 ## Runtime Behavior
 
 Schema resolution order:

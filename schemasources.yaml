@@ -1,6 +1,7 @@
 sources:
   - component: kubernetes
-    version: latest
+    # 1.38.0 is released, but its standalone-strict schemas are not yet published.
+    version: v1.37.4
     source_type: url
     repo: kubernetes/kubernetes
     urls:
@@ -8,7 +9,7 @@ sources:
       - https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/{version}-standalone-strict/job-batch-v1.json
       - https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/{version}-standalone-strict/service-v1.json
       - https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/{version}-standalone-strict/ingress-networking-v1.json
-    note: Pinned Kubernetes built-in schemas matching the current API dependency.
+    note: Pinned Kubernetes built-in schemas matching the current API dependency; advance to 1.38 when the upstream schema files are available.
 
   - component: cloudnative-pg
     version: latest
