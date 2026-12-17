@@ -86,7 +86,16 @@ func (r *Renderer) loadLocalChart(root, chartRef string) (*chart.Chart, error) {
 		Getters: getter.All(settings), RegistryClient: client,
 		RepositoryConfig: settings.RepositoryConfig, RepositoryCache: settings.RepositoryCache,
 	}
-	if err := manager.Build(); err != nil {
+	// Helm returns a plain error for a stale lock. Only this mismatch warrants
+	// resolving from the chart again. Never retry download or auth failures.
+	err = manager.Build()
+	if err != nil && ch.Lock != nil && strings.HasPrefix(err.Error(), "the lock file (Chart.lock) is out of sync with the dependencies file (Chart.yaml)") {
+		err = manager.Update()
+		if err != nil {
+			return nil, fmt.Errorf("resolve dependencies for %s from Chart.yaml after stale Chart.lock: %w", chartRef, err)
+		}
+	}
+	if err != nil {
 		return nil, fmt.Errorf("build dependencies for %s: %w", chartRef, err)
 	}
 	ch, err = loader.Load(manager.ChartPath)

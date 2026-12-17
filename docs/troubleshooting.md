@@ -235,7 +235,7 @@ How to verify:
 
 Fix:
 - make sure the GitLab job has the same Helm repository or registry credentials as the normal render path
-- commit `Chart.lock` and configure the required Helm repositories; missing local-chart dependencies are built separately for current and baseline revisions
+- check the versions and repositories in each revision’s `Chart.yaml`. If `Chart.lock` is absent or out of sync, møbius uses those declarations for missing dependencies. A matching lock takes precedence
 - ensure older dependency versions remain available for the baseline, or commit vendored dependencies to Git
 - set `targetRevision` for remote and OCI charts
 - use `--render-error-mode warn-skip-release` only when reviewers should still see the rest of the report

@@ -359,16 +359,16 @@ func TestRenderMissingDependenciesFailInsteadOfSilentlyOmittingResources(t *test
 	}
 }
 
-func TestRenderMissingDependenciesRejectsStaleLock(t *testing.T) {
+func TestRenderResolvesFromChartWhenLockIsStale(t *testing.T) {
 	root := t.TempDir()
 	writeChart(t, filepath.Join(root, "app"), nil, "")
 	writeFile(t, filepath.Join(root, "app/Chart.yaml"), "apiVersion: v2\nname: app\nversion: 0.1.0\ndependencies:\n  - name: app\n    version: 0.1.0\n    repository: file://../child\n")
-	writeChart(t, filepath.Join(root, "child"), nil, "")
-	lock := "digest: sha256:invalid\ndependencies:\n  - name: app\n    version: 0.1.0\n    repository: file://../child\n"
+	writeChart(t, filepath.Join(root, "child"), map[string]string{"templates/cm.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: child-{{ .Chart.Version }}\n"}, "")
+	lock := "digest: sha256:invalid\ndependencies:\n  - name: app\n    version: 0.0.9\n    repository: file://../child\n"
 	writeFile(t, filepath.Join(root, "app/Chart.lock"), lock)
-	_, err := New(t.TempDir()).Render(root, "app", "", "", "test", "default", "")
-	if err == nil || !strings.Contains(err.Error(), "out of sync") {
-		t.Fatalf("expected stale lock error, got %v", err)
+	rendered, err := New(t.TempDir()).Render(root, "app", "", "", "test", "default", "")
+	if err != nil || !strings.Contains(rendered, "name: child-0.1.0") {
+		t.Fatalf("expected Chart.yaml version, got %q, %v", rendered, err)
 	}
 	data, err := os.ReadFile(filepath.Join(root, "app/Chart.lock"))
 	if err != nil || string(data) != lock {

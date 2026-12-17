@@ -129,7 +129,11 @@ møbius comment \
   --output-dir .mobius-out
 ```
 
-Values files are merged in listed order; later files override earlier files. Explicitly listed values files must exist. `møbius` builds missing local-chart dependencies in a temporary directory for each revision independently. It uses that revision’s `Chart.lock` (or `requirements.lock` for Helm v1 charts); without a lock, Helm resolves the versions declared in the chart. Commit the lock file for reproducible comparisons. Already-vendored dependencies are used as supplied. The job must have the Helm repository configuration and registry credentials needed to fetch missing dependencies, including baseline versions. Repository-relative `file://` dependencies are resolved from the corresponding revision; paths outside the repository are not supported. The working chart and lock file are not modified.
+Values files are merged in listed order; later files override earlier files. Explicitly listed values files must exist. `møbius` builds missing local-chart dependencies in a temporary directory for each revision independently.
+
+A `Chart.lock` is optional. Helm honors a matching lock. If the lock is absent or Helm reports it is out of sync, møbius resolves dependencies from that revision’s `Chart.yaml`. Version ranges can select newer matching releases, so use exact versions or keep the lock in sync for reproducible comparisons. Authentication and download failures still follow the configured render error mode.
+
+Already-vendored dependencies are used as supplied. The job must have the Helm repository configuration and registry credentials needed to fetch missing dependencies, including baseline versions. Repository-relative `file://` dependencies are resolved from the corresponding revision; paths outside the repository are not supported. The working chart and lock file are not modified.
 
 ## Required Environment
 
