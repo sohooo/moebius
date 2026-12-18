@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from monitor import load_previous, trivy_findings
+from monitor import image_arches, load_previous, trivy_findings
 
 SEMVER = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+')
 
@@ -34,9 +34,9 @@ def select(base, entries):
     return current, next_tag
 
 
-def findings(root):
+def findings(root, base=None):
     result = {}
-    for arch in ('amd64', 'arm64'):
+    for arch in image_arches(base):
         report = json.loads((root / f'published-image-{arch}' / 'image.json').read_text())
         trivy_findings(report)  # Fail closed on unsupported/incomplete scans.
         os_results = [r for r in report['Results'] if r.get('Class') == 'os-pkgs']
@@ -78,14 +78,14 @@ def main():
         entries += [{'tag_name': ref['ref'].removeprefix('refs/tags/'),
                      'draft': True, 'prerelease': False} for ref in refs]
         current, revision = select(base, entries)
-        outputs(base=base, current=current, revision=revision)
+        outputs(arches=json.dumps(image_arches(base)), base=base, current=current, revision=revision)
     elif sys.argv[1] == 'plan':
         root = Path('reports')
         refs = [(root / f'published-image-{a}' / 'scanned-image.txt').read_text()
-                for a in ('amd64', 'arm64')]
-        if refs[0] != refs[1]:
+                for a in image_arches(os.environ['BASE_TAG'])]
+        if len(set(refs)) != 1:
             raise ValueError('Architectures scanned different images')
-        scanned = findings(root)
+        scanned = findings(root, os.environ['BASE_TAG'])
         previous = load_previous(repo, os.environ['GITHUB_RUN_ID'], 'security-refresh-state')
         run, state = plan(os.environ['BASE_TAG'], refs[0], scanned, previous,
                           os.environ.get('RETRY_REFRESH') == 'true')
@@ -104,7 +104,8 @@ def main():
         for item in sorted(set().union(*map(set, scanned.values()))):
             v = json.loads(item)
             lines.append(f'- {v["id"]}: `{v["package"]}` {v["installed"]}; scanner-listed fix: {v["fixed"] or "unavailable"}.')
-        lines += ['', 'Both linux/amd64 and linux/arm64 passed smoke tests and strict HIGH/CRITICAL vulnerability gates.',
+        platforms = ' and '.join('linux/' + a for a in image_arches(base))
+        lines += ['', f'{platforms} passed smoke tests and strict HIGH/CRITICAL vulnerability gates.',
                   'The image index is signed; per-architecture SBOM/provenance attestations are attached to the image.', '',
                   f'Image: `ghcr.io/{repo}:{revision}`', '',
                   f'Immutable reference: `{Path("reports/image-digest.txt").read_text().strip()}`', '',

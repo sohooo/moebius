@@ -95,7 +95,9 @@ jobs:
           mkdir -p reports
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           refs=()
-          for arch in amd64 arm64; do
+          arches=(amd64 arm64)
+          if [[ "$VERSION" == v1.4.8 ]]; then arches=(amd64); fi
+          for arch in "${arches[@]}"; do
             candidate="${IMAGE}:candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${arch}"
             docker buildx build --pull --no-cache --platform "linux/$arch" --push \
               --tag "$candidate" --metadata-file "reports/build-${arch}.json" \
@@ -142,7 +144,12 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Summarize changes since the previous application release
-        run: python3 scripts/release/notes.py "$RELEASE_TAG" > release-notes.md
+        run: |
+          if [[ -f "scripts/release/$RELEASE_TAG.md" ]]; then
+            cp "scripts/release/$RELEASE_TAG.md" release-notes.md
+          else
+            python3 scripts/release/notes.py "$RELEASE_TAG" > release-notes.md
+          fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-artifacts
@@ -153,5 +160,6 @@ jobs:
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
+          draft: false
           files: dist/*
           body_path: release-notes.md

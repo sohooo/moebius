@@ -71,6 +71,13 @@ class PublicationTests(unittest.TestCase):
         self.assertIn('--latest=false', release[0])
         self.assertIn('--verify-tag', release[0])
 
+    def test_amd64_only_refresh_still_scans_before_publication(self):
+        result, calls = self.execute(IMAGE_ARCHES='amd64', BASE_TAG='v1.4.8',
+                                     LATEST='v1.4.8', REVISION_TAG='v1.4.8-r1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scans = [args[-1] for name, args, _ in calls if name == 'bash' and 'scan.sh' in args[0]]
+        self.assertEqual(scans, ['linux/amd64'])
+
     def test_failed_gates_and_existing_refs_never_promote(self):
         for failure in ({'FAIL_SCAN': 'true'}, {'FAIL_SIGN': 'true'},
                         {'LATEST': 'v1.4.3'}, {'REF_EXISTS': 'true'}):

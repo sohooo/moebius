@@ -13,7 +13,10 @@ import sys
 import zipfile
 
 UTC = dt.timezone.utc
-REQUIRED = {'published-image-amd64', 'published-image-arm64', 'source-security-report'}
+
+
+def image_arches(base):
+    return ('amd64',) if base == 'v1.4.8' else ('amd64', 'arm64')
 
 
 def json_stream(text):
@@ -53,11 +56,13 @@ def go_findings(text):
 
 
 def read_reports(root):
+    arches = image_arches(os.environ.get('BASE_TAG'))
+    required = {'source-security-report'} | {f'published-image-{a}' for a in arches}
     snapshots = {}
-    for name in REQUIRED | {'refreshed-image'}:
+    for name in required | {'refreshed-image'}:
         folder = root / name
         if not folder.exists():
-            if name in REQUIRED:
+            if name in required:
                 raise ValueError(f'Missing required report: {name}')
             continue
         if name == 'source-security-report':
@@ -73,6 +78,8 @@ def evaluate(previous, scanned, now):
         raise ValueError('Unsupported monitoring state schema')
     old = (previous or {}).get('snapshots', {})
     current = {**old, **scanned}  # Preserve the weekly result on daily-only runs.
+    if 'arm64' not in image_arches(os.environ.get('BASE_TAG')):
+        current.pop('published-image-arm64', None)
     additions = {name: sorted(set(items) - set(old.get(name, [])))
                  for name, items in scanned.items()}
     changed = any(additions.values())

@@ -11,7 +11,8 @@ revision_number=${REVISION_TAG#"$BASE_TAG"-r}
 mkdir -p reports
 BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 refs=()
-for arch in amd64 arm64; do
+read -ra arches <<< "${IMAGE_ARCHES:-amd64 arm64}"
+for arch in "${arches[@]}"; do
   candidate="${IMAGE}:candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${arch}"
   docker buildx build --pull --no-cache --platform "linux/$arch" --push \
     --tag "$candidate" --metadata-file "reports/build-${arch}.json" \

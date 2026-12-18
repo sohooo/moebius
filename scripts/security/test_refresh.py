@@ -39,6 +39,10 @@ class RefreshTests(unittest.TestCase):
                     {'Type': 'gobinary', 'Vulnerabilities': [v]},
                     {'Class': 'os-pkgs', 'Vulnerabilities': [{**v, 'Severity': 'MEDIUM'}]}]}
                 (folder / 'image.json').write_text(json.dumps(report))
+                if arch == 'amd64':
+                    self.assertEqual(findings(root, 'v1.4.8'), {'amd64': []})
+                    with self.assertRaises(FileNotFoundError):
+                        findings(root, 'v1.4.9')
             self.assertFalse(plan('v1.2.3', 'digest', findings(root), None)[0])
             report['Results'][1]['Vulnerabilities'] = [v, v]
             (folder / 'image.json').write_text(json.dumps(report))

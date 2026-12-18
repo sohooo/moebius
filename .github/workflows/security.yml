@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       base: ${{ steps.release.outputs.base }}
+      arches: ${{ steps.release.outputs.arches }}
       current: ${{ steps.release.outputs.current }}
       revision: ${{ steps.release.outputs.revision }}
     steps:
@@ -37,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
+        arch: ${{ fromJSON(needs.resolve.outputs.arches) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/security-tools
@@ -100,7 +101,7 @@ jobs:
           name: refreshed-image
           path: reports/
   notify:
-    needs: [published-image, source, refreshed-image]
+    needs: [resolve, published-image, source, refreshed-image]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -124,6 +125,7 @@ jobs:
         id: monitor
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE_TAG: ${{ needs.resolve.outputs.base }}
         run: python3 scripts/security/monitor.py reports monitor-state
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -204,6 +206,7 @@ jobs:
       - name: Build, scan, sign and publish a new container revision
         env:
           COMMIT: ${{ steps.source.outputs.commit }}
+          IMAGE_ARCHES: ${{ join(fromJSON(needs.resolve.outputs.arches), ' ') }}
         run: bash scripts/security/publish-refresh.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
