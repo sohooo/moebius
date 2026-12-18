@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     -ldflags="-s -w -X github.com/sohooo/moebius/internal/buildinfo.Version=${MOBIUS_VERSION} -X github.com/sohooo/moebius/internal/buildinfo.Commit=${MOBIUS_COMMIT} -X github.com/sohooo/moebius/internal/buildinfo.Date=${MOBIUS_BUILD_DATE}" \
     -o /out/mobius ./cmd/mobius
 
-FROM alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 RUN apk upgrade --no-cache
 RUN apk add --no-cache ca-certificates git 'libexpat>=2.9.0-r0'
