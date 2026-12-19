@@ -158,8 +158,11 @@ and push a semver tag such as `vX.Y.Z`. The release workflow tests and scans the
 artifacts before publishing:
 
 - CLI archives for Linux and macOS on amd64 and arm64, with checksums, SBOMs and a checksum-signature bundle.
-- A signed container image at `ghcr.io/sohooo/moebius:vX.Y.Z` for linux/amd64 and linux/arm64.
+- A signed container image at `ghcr.io/sohooo/moebius:vX.Y.Z` for Linux amd64 only.
 - A [GitHub release](https://github.com/sohooo/moebius/releases) with commit summaries, a full changelog link and download details.
+
+On Apple Silicon, use the native macOS arm64 CLI. The [GitLab CE lab](dev/gitlab/README.md)
+builds its own local Linux arm64 image from source.
 
 The CLI can also be installed with
 `go install github.com/sohooo/moebius/cmd/mobius@vX.Y.Z`.
@@ -169,8 +172,8 @@ The CLI can also be installed with
 Daily monitoring scans the latest application release's newest published container
 revision. When Trivy finds HIGH/CRITICAL OS vulnerabilities with available fixes,
 the security workflow rebuilds the released source with fresh stable Alpine
-packages. Both architectures must pass source verification, smoke tests and strict
-vulnerability scans before the image is signed and published.
+packages. Source verification, smoke tests and strict vulnerability scans must
+pass before the Linux amd64 image is signed and published.
 
 Successful refreshes receive a new tag: `vX.Y.Z-r1`, then `vX.Y.Z-r2`, and so on.
 Previous tags remain unchanged. Each refresh gets a GitHub release describing the

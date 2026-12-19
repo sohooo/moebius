@@ -35,7 +35,7 @@ The defaults in [compose.yaml](compose.yaml) are CE `19.7.0-ce.0` and Runner
 GITLAB_VERSION=19.7.0-ce.0 RUNNER_VERSION=alpine-v19.7.0 make lab-up
 ```
 
-Use tags that publish ARM64 images. Follow GitLab's supported upgrade path
+Choose GitLab CE and Runner tags that publish ARM64 images. Follow GitLab's supported upgrade path
 for an existing data volume. Use fresh volumes for downgrades.
 
 ## What the experiment does
@@ -68,6 +68,13 @@ tests automatic creator authorization, a proposed self-grant, rejection of a
 non-admin approval on the self-grant, an admin override,
 a new commit after approval and revocation on a protected target push.
 The suite deliberately merges test MRs. It requires no Kubernetes cluster.
+
+The published møbius image targets Linux amd64 only. The lab builds
+`mobius-lab:dev` natively inside Colima and never pushes it to GHCR.
+Each ownership run pulls the Alpine base and upgrades available packages,
+so the build needs network access. Alpine's arm64 repository can lag behind
+amd64 security fixes. The lab image does not pass through the release security
+gates. Use it only for these disposable local tests.
 
 The lab uses disposable identities, HTTP on a private Docker network and
 short-lived tokens. Keep `.state.json` private (ignored, mode 0600). After

@@ -4,10 +4,10 @@
 
 Current source is rebuilt weekly with fresh stable OS packages and scanned;
 this weekly source check does not publish. The newest application release and its
-newest published container revision are supported and scanned daily on both Linux
-architectures. Fixable HIGH/CRITICAL OS findings trigger a fresh build of the
-released source. Both architectures must pass source verification, smoke tests and
-strict vulnerability gates before signing and publishing a new `vX.Y.Z-rN` image.
+newest published container revision are supported. Daily monitoring scans the
+published Linux amd64 image. Fixable HIGH/CRITICAL OS findings trigger a fresh
+build of the released source. Source verification, smoke tests and strict
+vulnerability gates must pass before signing and publishing a new `vX.Y.Z-rN` image.
 Application versions and previous container tags are never silently replaced.
 Go/application dependency updates still require a reviewed application release. Watch the `security` workflow and enable Actions failure
 notifications. Report vulnerabilities privately through GitHub private vulnerability
@@ -74,10 +74,11 @@ an automated expiry check before use in releases.
 
 ## Release integrity
 
-Binaries are scanned before upload. Each container architecture is built once and
+The Linux and macOS CLI binaries for amd64 and arm64 are scanned before
+upload. The published Linux amd64 container is built once and
 pushed under a unique `candidate-*` tag to test and scan its immutable digest while
 preserving SBOM/provenance attestations. Candidates are unapproved builds: consumers
-must not use them. Release tags are assigned only after both architectures pass.
+must not use them. The container release tag is assigned only after the scan and signing succeed.
 The index is signed using GitHub OIDC; archive/SBOM checksums have a Sigstore bundle.
 
 Failed candidates may remain in GHCR. Configure retention without removing manifests
@@ -94,7 +95,7 @@ HOME/XDG_CACHE_HOME for persistent writable caches; mount internal CA certificat
 as required.
 
 A shell-free hardened image would break this CI contract. A future Docker Hardened
-Image migration must preserve the tools, support both architectures, verify registry
+Image migration must preserve the tools, support Linux amd64, verify registry
 access for fork builds and pass actual GitLab checkout/fetch/report jobs. The default
 image has not been switched to an unvalidated DHI variant.
 
@@ -115,7 +116,7 @@ Use a manual security run with `retry_refresh=true` to retry after an infrastruc
 failure or after Alpine mirrors have caught up. Unfixed findings still block
 publication, even when another finding has an available fix. No Go cooldown is bypassed.
 
-A revision Git ref is reserved only after both image scans and signing succeed.
+A revision Git ref is reserved only after the image passes its scan and is signed.
 Reserved revision numbers are never reused, even after partial publication failure.
 If an image was promoted but its GitHub release failed, restore the release notes
 and create the missing release with `--verify-tag --latest=false`; do not rebuild or

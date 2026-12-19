@@ -5,6 +5,8 @@
 To enforce ownership alongside the report, follow the [GitLab CE ownership setup](ownership.md).
 Give both jobs the same per-MR resource group so concurrent description updates cannot overwrite one another.
 
+The published møbius image requires a Linux amd64 runner. See [supported platforms](releases.md#supported-platforms) for native CLI options.
+
 ## Purpose
 
 `møbius` is intended to run inside a GitLab merge request pipeline for GitOps cluster repositories and single Helm chart repositories. The MR report answers one reviewer question:

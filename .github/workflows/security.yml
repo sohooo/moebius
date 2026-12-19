@@ -23,7 +23,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       base: ${{ steps.release.outputs.base }}
-      arches: ${{ steps.release.outputs.arches }}
       current: ${{ steps.release.outputs.current }}
       revision: ${{ steps.release.outputs.revision }}
     steps:
@@ -35,10 +34,6 @@ jobs:
   published-image:
     needs: resolve
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: ${{ fromJSON(needs.resolve.outputs.arches) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/security-tools
@@ -55,16 +50,12 @@ jobs:
           echo "IMAGE_REF=${IMAGE}@${digest}" >> "$GITHUB_ENV"
           mkdir -p reports
           printf '%s\n' "${IMAGE}:${tag}" "${IMAGE}@${digest}" > reports/scanned-image.txt
-      - name: Scan published architecture
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          bash scripts/security/scan.sh image "$IMAGE_REF" reports/image "linux/$ARCH"
+      - name: Scan published linux/amd64 image
+        run: bash scripts/security/scan.sh image "$IMAGE_REF" reports/image linux/amd64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: published-image-${{ matrix.arch }}
+          name: published-image-amd64
           path: reports/
   source:
     runs-on: ubuntu-latest
@@ -92,9 +83,9 @@ jobs:
       - uses: ./.github/actions/security-tools
       - name: Rebuild current source with fresh OS packages
         run: |
-          docker build --pull --no-cache -t mobius:weekly .
+          docker build --platform linux/amd64 --pull --no-cache -t mobius:weekly .
           bash scripts/security/smoke.sh mobius:weekly
-          bash scripts/security/scan.sh image mobius:weekly reports/refreshed
+          bash scripts/security/scan.sh image mobius:weekly reports/refreshed linux/amd64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -125,7 +116,6 @@ jobs:
         id: monitor
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_TAG: ${{ needs.resolve.outputs.base }}
         run: python3 scripts/security/monitor.py reports monitor-state
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -150,8 +140,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: published-image-*
-          path: reports
+          name: published-image-amd64
+          path: reports/published-image-amd64
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -194,7 +184,6 @@ jobs:
         with:
           name: security-refresh-state
           path: refresh-state
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: ./.github/actions/security-tools
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -206,7 +195,6 @@ jobs:
       - name: Build, scan, sign and publish a new container revision
         env:
           COMMIT: ${{ steps.source.outputs.commit }}
-          IMAGE_ARCHES: ${{ join(fromJSON(needs.resolve.outputs.arches), ' ') }}
         run: bash scripts/security/publish-refresh.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

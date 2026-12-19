@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from monitor import image_arches, load_previous, trivy_findings
+from monitor import load_previous, trivy_findings
 
 SEMVER = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+')
 
@@ -34,21 +34,19 @@ def select(base, entries):
     return current, next_tag
 
 
-def findings(root, base=None):
-    result = {}
-    for arch in image_arches(base):
-        report = json.loads((root / f'published-image-{arch}' / 'image.json').read_text())
-        trivy_findings(report)  # Fail closed on unsupported/incomplete scans.
-        os_results = [r for r in report['Results'] if r.get('Class') == 'os-pkgs']
-        if not os_results:
-            raise ValueError('Missing OS package scan')
-        result[arch] = sorted({json.dumps({
-            'id': v['VulnerabilityID'], 'package': v['PkgName'],
-            'installed': v['InstalledVersion'], 'fixed': v.get('FixedVersion', ''),
-            'severity': v['Severity'],
-        }, sort_keys=True) for r in os_results for v in (r.get('Vulnerabilities') or [])
-            if v['Severity'] in ('HIGH', 'CRITICAL')})
-    return result
+def findings(root):
+    report = json.loads((root / 'published-image-amd64' / 'image.json').read_text())
+    trivy_findings(report)  # Fail closed on unsupported/incomplete scans.
+    os_results = [r for r in report['Results'] if r.get('Class') == 'os-pkgs']
+    if not os_results:
+        raise ValueError('Missing OS package scan')
+    issues = sorted({json.dumps({
+        'id': v['VulnerabilityID'], 'package': v['PkgName'],
+        'installed': v['InstalledVersion'], 'fixed': v.get('FixedVersion', ''),
+        'severity': v['Severity'],
+    }, sort_keys=True) for r in os_results for v in (r.get('Vulnerabilities') or [])
+        if v['Severity'] in ('HIGH', 'CRITICAL')})
+    return {'amd64': issues}
 
 
 def plan(base, image_ref, scanned, previous, retry=False):
@@ -78,16 +76,13 @@ def main():
         entries += [{'tag_name': ref['ref'].removeprefix('refs/tags/'),
                      'draft': True, 'prerelease': False} for ref in refs]
         current, revision = select(base, entries)
-        outputs(arches=json.dumps(image_arches(base)), base=base, current=current, revision=revision)
+        outputs(base=base, current=current, revision=revision)
     elif sys.argv[1] == 'plan':
         root = Path('reports')
-        refs = [(root / f'published-image-{a}' / 'scanned-image.txt').read_text()
-                for a in image_arches(os.environ['BASE_TAG'])]
-        if len(set(refs)) != 1:
-            raise ValueError('Architectures scanned different images')
-        scanned = findings(root, os.environ['BASE_TAG'])
+        image_ref = (root / 'published-image-amd64' / 'scanned-image.txt').read_text()
+        scanned = findings(root)
         previous = load_previous(repo, os.environ['GITHUB_RUN_ID'], 'security-refresh-state')
-        run, state = plan(os.environ['BASE_TAG'], refs[0], scanned, previous,
+        run, state = plan(os.environ['BASE_TAG'], image_ref, scanned, previous,
                           os.environ.get('RETRY_REFRESH') == 'true')
         Path('refresh-state').mkdir(exist_ok=True)
         Path('refresh-state/state.json').write_text(json.dumps(state) + '\n')
@@ -104,9 +99,8 @@ def main():
         for item in sorted(set().union(*map(set, scanned.values()))):
             v = json.loads(item)
             lines.append(f'- {v["id"]}: `{v["package"]}` {v["installed"]}; scanner-listed fix: {v["fixed"] or "unavailable"}.')
-        platforms = ' and '.join('linux/' + a for a in image_arches(base))
-        lines += ['', f'{platforms} passed smoke tests and strict HIGH/CRITICAL vulnerability gates.',
-                  'The image index is signed; per-architecture SBOM/provenance attestations are attached to the image.', '',
+        lines += ['', 'linux/amd64 passed smoke tests and strict HIGH/CRITICAL vulnerability gates.',
+                  'The image is signed and includes SBOM and provenance attestations.', '',
                   f'Image: `ghcr.io/{repo}:{revision}`', '',
                   f'Immutable reference: `{Path("reports/image-digest.txt").read_text().strip()}`', '',
                   f'[Application release](https://github.com/{repo}/releases/tag/{base})',

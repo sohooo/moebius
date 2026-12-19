@@ -22,9 +22,9 @@ jobs:
       - run: make vulncheck
       - name: Build and test image
         run: |
-          docker build --pull -t mobius:test .
+          docker build --platform linux/amd64 --pull -t mobius:test .
           bash scripts/security/smoke.sh mobius:test
-      - run: bash scripts/security/scan.sh image mobius:test reports/image
+      - run: bash scripts/security/scan.sh image mobius:test reports/image linux/amd64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

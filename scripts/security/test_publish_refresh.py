@@ -16,8 +16,8 @@ with open('commands.jsonl', 'a') as f:
 if name == 'docker':
     if args[:2] == ['buildx', 'build']:
         pathlib.Path(args[args.index('--metadata-file') + 1]).write_text('{"containerimage.digest":"sha256:test"}')
-    if args[:3] == ['buildx', 'imagetools', 'inspect']:
-        print('sha256:index')
+if name == 'bash' and 'smoke.sh' in args[0] and os.environ.get('FAIL_SMOKE') == 'true':
+    sys.exit(1)
 if name == 'bash' and 'scan.sh' in args[0] and os.environ.get('FAIL_SCAN') == 'true':
     sys.exit(1)
 if name == 'cosign' and os.environ.get('FAIL_SIGN') == 'true':
@@ -53,33 +53,38 @@ class PublicationTests(unittest.TestCase):
             commands = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
             return result, commands
 
-    def test_success_builds_both_architectures_before_publication(self):
+    def test_success_builds_only_amd64_before_publication(self):
         result, calls = self.execute()
         self.assertEqual(result.returncode, 0, result.stderr)
         builds = [args for name, args, _ in calls if name == 'docker' and args[:2] == ['buildx', 'build']]
-        self.assertEqual(len(builds), 2)
+        self.assertEqual([args[args.index('--platform') + 1] for args in builds], ['linux/amd64'])
         for args in builds:
             self.assertIn('--no-cache', args)
             self.assertIn('MOBIUS_VERSION=v1.4.2', args)
             self.assertEqual(args[-1], 'release-source')
         scans = [i for i, (name, args, strict) in enumerate(calls) if name == 'bash' and 'scan.sh' in args[0]]
-        self.assertEqual(len(scans), 2)
+        self.assertEqual(len(scans), 1)
+        ref = 'ghcr.io/owner/repo@sha256:test'
+        self.assertEqual(calls[scans[0]][1][-3:], [ref, 'reports/amd64', 'linux/amd64'])
+        sign = next(i for i, (name, args, _) in enumerate(calls) if name == 'cosign' and args[-1] == ref)
+        self.assertGreater(sign, scans[0])
+        promote = [args for name, args, _ in calls if name == 'docker' and args[:3] == ['buildx', 'imagetools', 'create']]
+        self.assertEqual([args[-1] for args in promote], [ref])
         self.assertTrue(all(strict == 'false' for _, _, strict in calls))
         reserve = next(i for i, (name, args, _) in enumerate(calls) if name == 'gh' and '--method' in args)
-        self.assertGreater(reserve, max(scans))
+        self.assertGreater(reserve, sign)
         release = [args for name, args, _ in calls if name == 'gh' and args[:2] == ['release', 'create']]
         self.assertIn('--latest=false', release[0])
         self.assertIn('--verify-tag', release[0])
 
-    def test_amd64_only_refresh_still_scans_before_publication(self):
-        result, calls = self.execute(IMAGE_ARCHES='amd64', BASE_TAG='v1.4.8',
-                                     LATEST='v1.4.8', REVISION_TAG='v1.4.8-r1')
+    def test_legacy_override_cannot_enable_arm64(self):
+        result, calls = self.execute(IMAGE_ARCHES='amd64 arm64')
         self.assertEqual(result.returncode, 0, result.stderr)
         scans = [args[-1] for name, args, _ in calls if name == 'bash' and 'scan.sh' in args[0]]
         self.assertEqual(scans, ['linux/amd64'])
 
     def test_failed_gates_and_existing_refs_never_promote(self):
-        for failure in ({'FAIL_SCAN': 'true'}, {'FAIL_SIGN': 'true'},
+        for failure in ({'FAIL_SMOKE': 'true'}, {'FAIL_SCAN': 'true'}, {'FAIL_SIGN': 'true'},
                         {'LATEST': 'v1.4.3'}, {'REF_EXISTS': 'true'}):
             with self.subTest(failure=failure):
                 result, calls = self.execute(**failure)

@@ -17,7 +17,7 @@ class RefreshTests(unittest.TestCase):
             select('v1.4.2-r1', entries)
 
     def test_attempt_dedup_fix_change_digest_change_and_manual_retry(self):
-        scanned = {'amd64': [json.dumps({'fixed': '2'})], 'arm64': []}
+        scanned = {'amd64': [json.dumps({'fixed': '2'})]}
         run, state = plan('v1.2.3', 'digest1', scanned, None)
         self.assertTrue(run)
         self.assertFalse(plan('v1.2.3', 'digest1', scanned, state)[0])
@@ -32,24 +32,20 @@ class RefreshTests(unittest.TestCase):
              'InstalledVersion': '1', 'FixedVersion': '2', 'Severity': 'HIGH'}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for arch in ('amd64', 'arm64'):
-                folder = root / f'published-image-{arch}'
-                folder.mkdir()
-                report = {'Results': [
-                    {'Type': 'gobinary', 'Vulnerabilities': [v]},
-                    {'Class': 'os-pkgs', 'Vulnerabilities': [{**v, 'Severity': 'MEDIUM'}]}]}
-                (folder / 'image.json').write_text(json.dumps(report))
-                if arch == 'amd64':
-                    self.assertEqual(findings(root, 'v1.4.8'), {'amd64': []})
-                    self.assertEqual(findings(root, 'v1.5.0'), {'amd64': []})
-                    for tag in ('v1.4.9', 'v1.5.1'):
-                        with self.assertRaises(FileNotFoundError):
-                            findings(root, tag)
+            folder = root / 'published-image-amd64'
+            folder.mkdir()
+            with self.assertRaises(FileNotFoundError):
+                findings(root)
+            report = {'Results': [
+                {'Type': 'gobinary', 'Vulnerabilities': [v]},
+                {'Class': 'os-pkgs', 'Vulnerabilities': [{**v, 'Severity': 'MEDIUM'}]}]}
+            (folder / 'image.json').write_text(json.dumps(report))
+            self.assertEqual(findings(root), {'amd64': []})
             self.assertFalse(plan('v1.2.3', 'digest', findings(root), None)[0])
             report['Results'][1]['Vulnerabilities'] = [v, v]
             (folder / 'image.json').write_text(json.dumps(report))
             self.assertTrue(plan('v1.2.3', 'digest', findings(root), None)[0])
-            self.assertEqual(len(findings(root)['arm64']), 1)
+            self.assertEqual(len(findings(root)['amd64']), 1)
             (folder / 'image.json').write_text('{"Results": []}')
             with self.assertRaises(ValueError):
                 findings(root)

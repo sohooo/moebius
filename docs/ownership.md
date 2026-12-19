@@ -71,7 +71,8 @@ protected target. A proposal cannot grant itself access.
 
 Use the [two CI definitions](authorization-plan.md#5-configure-gitlab-ce).
 Replace the image in both with a verified digest of
-`ghcr.io/sohooo/moebius:v1.5.0` or a trusted mirror. The v1.5.0 image requires an amd64 Linux runner. Both amd64 and arm64 CLI archives are available.
+`ghcr.io/sohooo/moebius:v1.5.0` or a trusted mirror. Published images require a Linux amd64
+runner. For arm64, use a native CLI archive or the [local lab](../dev/gitlab/README.md).
 
 1. In the trusted project, put the MR job in `ci/gitops.yml`. Move the
    existing validation and report configuration there too. Use the same

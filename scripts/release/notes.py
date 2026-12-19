@@ -28,7 +28,7 @@ def notes(tag, repo):
         lines += ['', f'[Full changelog](https://github.com/{repo}/compare/{previous}...{tag})']
     lines += ['', '## Downloads', '',
               '- CLI archives: Linux and macOS, amd64 and arm64.',
-              f'- Container: `ghcr.io/{repo}:{tag}` (linux/amd64 and linux/arm64).',
+              f'- Container: `ghcr.io/{repo}:{tag}` (linux/amd64 only).',
               '- Checksums, CycloneDX SBOMs, and a Sigstore checksum-signature bundle accompany the archives.',
               '- Release binaries and container images passed vulnerability gates; the container index is signed.', '']
     return '\n'.join(lines)

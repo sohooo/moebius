@@ -25,7 +25,17 @@ Pinned install:
 go install github.com/sohooo/moebius/cmd/mobius@vX.Y.Z
 ```
 
-Container image:
+## Supported platforms
+
+| Distribution | Linux amd64 | Linux arm64 | macOS amd64 | macOS arm64 |
+| --- | --- | --- | --- | --- |
+| Native CLI archive | Yes | Yes | Yes | Yes |
+| Published container and security refreshes | Yes | No | No | No |
+
+Use the native arm64 archive on Apple Silicon. The [local GitLab CE lab](../dev/gitlab/README.md)
+builds a private Linux arm64 image from the checkout. It is never published.
+
+### Container image
 
 ```yaml
 image: ghcr.io/sohooo/moebius:vX.Y.Z
@@ -69,8 +79,8 @@ If the tag exists but the Release page or GHCR image is missing, see [troublesho
 
 ## Security and provenance
 
-Run `make vulncheck` before tagging. Release jobs scan every binary and both image
-architectures. Assets include CycloneDX SBOMs and signed checksums; containers
+Run `make vulncheck` before tagging. Release jobs scan all four CLI binaries and the
+Linux amd64 image. Assets include CycloneDX SBOMs and signed checksums; containers
 include BuildKit SBOM/provenance attestations and keyless signatures.
 
 Verify an image by digest (replace VERSION and DIGEST):
@@ -124,7 +134,7 @@ release tag and image revision still identify the source being released.
 Daily security monitoring automatically rebuilds the latest released application
 when its published image has fixable HIGH/CRITICAL OS vulnerabilities. A successful
 refresh publishes `ghcr.io/sohooo/moebius:vX.Y.Z-rN` and a GitHub release describing
-the security changes. Both architectures are tested, scanned and signed first.
+the security changes. The Linux amd64 image is tested, scanned and signed first.
 Previous tags remain unchanged; update your deployment's pinned tag or digest.
 Application binaries still report `vX.Y.Z`; the OCI image version records `vX.Y.Z-rN`.
 

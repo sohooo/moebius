@@ -37,7 +37,7 @@ lab-test:
 
 lab-ownership:
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/lab/mobius ./cmd/mobius
-	docker --context colima-mobius build -t mobius-lab:dev -f dev/gitlab/Dockerfile bin/lab
+	docker --context colima-mobius build --pull --no-cache -t mobius-lab:dev -f dev/gitlab/Dockerfile bin/lab
 	python3 -u dev/gitlab/lab.py ownership
 
 lab-status:

@@ -304,12 +304,13 @@ What it means:
 How to verify:
 - open the GitHub Actions run for the tag
 - check:
-  - `release` job
+  - `verify` job
   - `container` job
+  - `publish` job
 
 Typical causes seen so far:
 - stale tests failing in the release workflow
-- multi-arch Docker packaging issues
+- failed image smoke tests, security scans or signing
 
 Fix:
 - fix the failing workflow step

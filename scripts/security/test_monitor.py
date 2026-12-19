@@ -41,6 +41,25 @@ class MonitorTests(unittest.TestCase):
         _, alert, _ = evaluate(state, {'source': []}, NOW + dt.timedelta(days=7))
         self.assertTrue(alert)
 
+    def test_retired_arm64_findings_stop_reminders(self):
+        old = {'schema': 1, 'snapshots': {'published-image-arm64': ['obsolete']}}
+        state, alert, _ = evaluate(old, {'published-image-amd64': []}, NOW)
+        self.assertFalse(alert)
+        self.assertEqual(state['snapshots'], {'published-image-amd64': []})
+
+    def test_require_amd64_and_source_reports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source-security-report'
+            source.mkdir()
+            (source / 'govulncheck.json').write_text('{"config": {}}')
+            with self.assertRaises(ValueError):
+                read_reports(root)
+            image = root / 'published-image-amd64'
+            image.mkdir()
+            (image / 'image.json').write_text('{"Results": [{"Type": "gobinary"}]}')
+            self.assertEqual(read_reports(root), {source.name: [], image.name: []})
+
     def test_empty_history_and_missing_reports(self):
         _, alert, _ = evaluate(None, {'source': []}, NOW)
         self.assertFalse(alert)

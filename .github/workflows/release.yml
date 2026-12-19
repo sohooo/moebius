@@ -76,7 +76,6 @@ jobs:
         id: checkout
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: ./.github/actions/security-tools
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -85,7 +84,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Build candidates, test and scan exact digests, then promote
+      - name: Build, test, scan and sign the linux/amd64 image
         env:
           VERSION: ${{ env.RELEASE_TAG }}
           COMMIT: ${{ steps.checkout.outputs.commit }}
@@ -94,39 +93,29 @@ jobs:
           set -euo pipefail
           mkdir -p reports
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          refs=()
-          arches=(amd64 arm64)
-          if [[ "$VERSION" == v1.4.8 || "$VERSION" == v1.5.0 ]]; then arches=(amd64); fi
-          for arch in "${arches[@]}"; do
-            candidate="${IMAGE}:candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${arch}"
-            docker buildx build --pull --no-cache --platform "linux/$arch" --push \
-              --tag "$candidate" --metadata-file "reports/build-${arch}.json" \
-              --provenance=mode=max --sbom=true \
-              --build-arg MOBIUS_VERSION="$VERSION" \
-              --build-arg MOBIUS_COMMIT="$COMMIT" \
-              --build-arg MOBIUS_BUILD_DATE="$BUILD_DATE" \
-              --label "org.opencontainers.image.created=$BUILD_DATE" \
-              --label "org.opencontainers.image.revision=$COMMIT" \
-              --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
-              --label "org.opencontainers.image.version=$VERSION" \
-              --label "org.opencontainers.image.title=mobius" \
-              --label "org.opencontainers.image.licenses=MIT" \
-              --cache-from "type=gha,scope=$arch" --cache-to "type=gha,mode=max,scope=$arch" .
-            digest=$(jq -er '."containerimage.digest"' "reports/build-${arch}.json")
-            ref="${IMAGE}@${digest}"
-            export DOCKER_DEFAULT_PLATFORM="linux/$arch"
-            docker pull "$ref"
-            bash scripts/security/smoke.sh "$ref"
-            bash scripts/security/scan.sh image "$ref" "reports/${arch}" "linux/$arch"
-            refs+=("$ref")
-          done
-          # Assemble a candidate index first; sign before exposing the release tag.
           candidate="${IMAGE}:candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          docker buildx imagetools create --tag "$candidate" "${refs[@]}"
-          digest=$(docker buildx imagetools inspect "$candidate" --format '{{.Manifest.Digest}}')
-          cosign sign --yes "${IMAGE}@${digest}"
-          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}@${digest}"
-          echo "${IMAGE}@${digest}" > reports/image-digest.txt
+          docker buildx build --pull --no-cache --platform "linux/amd64" --push \
+            --tag "$candidate" --metadata-file "reports/build-amd64.json" \
+            --provenance=mode=max --sbom=true \
+            --build-arg MOBIUS_VERSION="$VERSION" \
+            --build-arg MOBIUS_COMMIT="$COMMIT" \
+            --build-arg MOBIUS_BUILD_DATE="$BUILD_DATE" \
+            --label "org.opencontainers.image.created=$BUILD_DATE" \
+            --label "org.opencontainers.image.revision=$COMMIT" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.title=mobius" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --cache-from "type=gha,scope=amd64" --cache-to "type=gha,mode=max,scope=amd64" .
+          digest=$(jq -er '."containerimage.digest"' "reports/build-amd64.json")
+          ref="${IMAGE}@${digest}"
+          export DOCKER_DEFAULT_PLATFORM="linux/amd64"
+          docker pull "$ref"
+          bash scripts/security/smoke.sh "$ref"
+          bash scripts/security/scan.sh image "$ref" "reports/amd64" "linux/amd64"
+          cosign sign --yes "$ref"
+          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "$ref"
+          echo "$ref" > reports/image-digest.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

@@ -27,6 +27,9 @@ class NotesTests(unittest.TestCase):
                 self.assertNotIn('Initial application', body)
                 self.assertIn('compare/v1.0.0...v1.0.1', body)
                 self.assertNotIn('-r9', body)
+                self.assertIn('Linux and macOS, amd64 and arm64', body)
+                self.assertIn('linux/amd64 only', body)
+                self.assertNotIn('linux/arm64', body)
                 self.assertIn('Initial application', notes('v1.0.0', 'owner/repo'))
             finally:
                 os.chdir(previous)
