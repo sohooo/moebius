@@ -27,6 +27,7 @@ flowchart TD
 | Task | Page |
 | --- | --- |
 | Set up a GitLab MR pipeline | [GitLab CI guide](gitlab-ci.md) |
+| Require cluster owner approvals in GitLab CE | [Ownership policy and CI setup](authorization-plan.md) |
 | Run `møbius` locally or inspect flags | [CLI reference](cli.md) |
 | Configure cluster layouts, apps files, overrides, and diff ignores | [Configuration](configuration.md) |
 | Understand Review Focus, Attention Required, severity, validation, and artifacts | [MR report guide](report.md) |

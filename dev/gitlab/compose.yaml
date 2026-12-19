@@ -1,0 +1,37 @@
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:${GITLAB_VERSION:-19.7.0-ce.0}
+    hostname: gitlab.test
+    ports:
+      - "127.0.0.1:8088:8088"
+    shm_size: 256m
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://gitlab.test:8088'
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 5
+        prometheus_monitoring['enable'] = false
+        registry['enable'] = false
+        gitlab_kas['enable'] = false
+        letsencrypt['enable'] = false
+        gitlab_rails['gitlab_signup_enabled'] = false
+    networks:
+      default:
+        aliases: [gitlab.test]
+    volumes:
+      - config:/etc/gitlab
+      - logs:/var/log/gitlab
+      - data:/var/opt/gitlab
+  runner:
+    image: gitlab/gitlab-runner:${RUNNER_VERSION:-alpine-v19.7.0}
+    volumes:
+      - runner:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+networks:
+  default:
+    name: mobius-lab
+volumes:
+  config:
+  logs:
+  data:
+  runner:

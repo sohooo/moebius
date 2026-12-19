@@ -42,6 +42,24 @@ func TestParseHelpListsVersionCommand(t *testing.T) {
 	}
 }
 
+func TestOwnershipFlags(t *testing.T) {
+	for _, args := range [][]string{
+		{"authorize", "--check-policy", "--publish"},
+		{"authorize", "--project-id", "1", "--base-ref", "main", "--cluster", "foo"},
+		{"authorize", "--project-id", "1"},
+		{"recheck", "--project-id", "1", "--base-ref", "main"},
+		{"recheck", "--event", "hook", "--project-id", "1", "--base-ref", "main", "--publish"},
+	} {
+		if _, err := Parse(args, &bytes.Buffer{}); err == nil {
+			t.Errorf("accepted %v", args)
+		}
+	}
+	o, err := Parse([]string{"recheck", "--project-id", "1", "--base-ref", "main", "--event", "hook"}, &bytes.Buffer{})
+	if err != nil || o.Job != "mobius-authorize" {
+		t.Fatal(o, err)
+	}
+}
+
 func TestParseRenderErrorMode(t *testing.T) {
 	opts, err := Parse([]string{"comment", "--render-error-mode", "warn-skip-release"}, &bytes.Buffer{})
 	if err != nil {

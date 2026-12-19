@@ -24,6 +24,30 @@ $(BINARY): $(GOFILES) go.mod go.sum
 test:
 	$(GO) test $(PKGS)
 
+.PHONY: lab-up lab-test lab-ownership lab-status lab-down
+LAB_COMPOSE := docker --context colima-mobius compose -p mobius-lab -f dev/gitlab/compose.yaml
+
+lab-up:
+	colima start mobius --cpu 4 --memory 8 --disk 35 --arch aarch64 --vm-type vz --activate=false
+	$(LAB_COMPOSE) up -d
+	python3 -u dev/gitlab/lab.py init
+
+lab-test:
+	python3 -u dev/gitlab/lab.py test
+
+lab-ownership:
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/lab/mobius ./cmd/mobius
+	docker --context colima-mobius build -t mobius-lab:dev -f dev/gitlab/Dockerfile bin/lab
+	python3 -u dev/gitlab/lab.py ownership
+
+lab-status:
+	$(LAB_COMPOSE) ps
+	python3 -u dev/gitlab/lab.py status
+
+lab-down:
+	$(LAB_COMPOSE) stop
+	colima stop mobius
+
 fmt:
 	gofmt -w $(GOFILES)
 

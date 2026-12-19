@@ -4,6 +4,7 @@ build/
 dist/
 coverage/
 .mobius-out/
+/dev/gitlab/.state.json
 
 # Accidental local binaries.
 mobius

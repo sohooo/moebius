@@ -29,15 +29,28 @@ const (
 )
 
 type Note struct {
-	ID   int    `json:"id"`
-	Body string `json:"body"`
+	Author User   `json:"author"`
+	ID     int    `json:"id"`
+	Body   string `json:"body"`
 }
 
 type MergeRequest struct {
+	IID           int
+	State, SHA    string
+	Author        User
+	SourceProject int      `json:"source_project_id"`
+	TargetProject int      `json:"target_project_id"`
+	TargetBranch  string   `json:"target_branch"`
+	Head          Pipeline `json:"head_pipeline"`
+	Refs          struct {
+		Base string `json:"base_sha"`
+		Head string `json:"head_sha"`
+	} `json:"diff_refs"`
 	Description string `json:"description"`
 }
 
 type APIError struct {
+	RetryAfter string
 	Method     string
 	Path       string
 	Status     string
@@ -72,7 +85,8 @@ func New(baseURL, token string, tokenKind TokenKind) (*Client, error) {
 		token:     token,
 		tokenKind: tokenKind,
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			Timeout:       30 * time.Second,
 		},
 	}, nil
 }
@@ -194,9 +208,13 @@ func (c *Client) do(ctx context.Context, method, path string, body any, maxRespo
 	if maxResponseBytes > 0 {
 		bodyReader = io.LimitReader(resp.Body, maxResponseBytes)
 	}
-	data, _ := io.ReadAll(bodyReader)
+	data, err := io.ReadAll(bodyReader)
+	if err != nil {
+		return resp.StatusCode, nil, err
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		apiErr := &APIError{
+			RetryAfter: resp.Header.Get("Retry-After"),
 			Method:     method,
 			Path:       path,
 			Status:     resp.Status,

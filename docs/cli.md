@@ -13,6 +13,10 @@ This page summarizes the commands and flags most users need. Run `mobius --help`
 | `mobius doctor` | Run local preflight checks; with GitLab context, also checks MR publishing readiness. |
 | `mobius diff` | Render, compare, validate, and print the report to stdout. |
 | `mobius comment` | Render, compare, validate, and publish a managed GitLab MR report. |
+| `mobius authorize` | Check owner approvals, publish the decision with `--publish`, or validate local `owners.yaml` with `--check-policy`. |
+| `mobius recheck` | Dispatch approval and policy webhook events from a trusted CI project. |
+
+See [ownership checks](authorization-plan.md) for the separate command flags, credentials and pipeline configuration.
 
 ## Common Flags
 

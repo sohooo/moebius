@@ -201,6 +201,15 @@ func TestServicePost_AppendsDescriptionBlockByDefault(t *testing.T) {
 	}
 }
 
+func TestReportRetainsOwnershipAboveFold(t *testing.T) {
+	const prefix = "<!-- mobius:ownership:start -->\n**Pending**\n<!-- mobius:ownership:end -->\n\nContext"
+	initial, _ := upsertDescriptionBlock(prefix, "old")
+	updated, _ := upsertDescriptionBlock(initial, "new")
+	if !strings.HasPrefix(updated, prefix) || !strings.Contains(updated, "new") || strings.Contains(updated, "old") {
+		t.Fatal(updated)
+	}
+}
+
 func TestServicePost_ReplacesExistingDescriptionBlock(t *testing.T) {
 	client := &fakeNoteClient{description: "Intro\n\n" + descriptionStartMarker + "\nold report\n" + descriptionEndMarker + "\n\nTail\n"}
 	service := &Service{

@@ -21,11 +21,13 @@ type DuplicateKeyMode string
 type PublishTarget string
 
 const (
-	CommandDiff     Command = "diff"
-	CommandComment  Command = "comment"
-	CommandVersion  Command = "version"
-	CommandClusters Command = "clusters"
-	CommandDoctor   Command = "doctor"
+	CommandAuthorize Command = "authorize"
+	CommandRecheck   Command = "recheck"
+	CommandDiff      Command = "diff"
+	CommandComment   Command = "comment"
+	CommandVersion   Command = "version"
+	CommandClusters  Command = "clusters"
+	CommandDoctor    Command = "doctor"
 
 	DiffModeRaw      DiffMode = "raw"
 	DiffModeSemantic DiffMode = "semantic"
@@ -49,6 +51,9 @@ const (
 )
 
 type Options struct {
+	CheckPolicy, Publish bool
+	Event, Job           string
+
 	Command          Command
 	ClustersDir      string
 	AppsFiles        []string
@@ -78,6 +83,32 @@ type Options struct {
 
 func Parse(args []string, stdout io.Writer) (Options, error) {
 	var opts Options
+	if len(args) > 0 && (Command(args[0]) == CommandAuthorize || Command(args[0]) == CommandRecheck) {
+		opts.Command = Command(args[0])
+		f := flag.NewFlagSet(args[0], flag.ContinueOnError)
+		f.SetOutput(stdout)
+		f.StringVar(&opts.BaseRef, "base-ref", "", "Expected protected target branch")
+		f.StringVar(&opts.ProjectID, "project-id", "", "Expected numeric GitOps project ID")
+		f.StringVar(&opts.GitLabBaseURL, "gitlab-base-url", "", "Trusted GitLab API v4 URL")
+		if opts.Command == CommandAuthorize {
+			f.BoolVar(&opts.CheckPolicy, "check-policy", false, "Validate local owners.yaml and resolve identities")
+			f.BoolVar(&opts.Publish, "publish", false, "Update the MR description and ownership note")
+			f.StringVar(&opts.OutputDir, "output-dir", "", "Write authorization.json")
+		} else {
+			f.StringVar(&opts.Event, "event", "", "GitLab webhook payload file")
+			f.StringVar(&opts.Job, "job", "mobius-authorize", "Required MR job name")
+		}
+		if err := f.Parse(args[1:]); err != nil {
+			return opts, err
+		}
+		if f.NArg() != 0 || opts.CheckPolicy && (opts.Publish || opts.OutputDir != "" || opts.ProjectID != "" || opts.BaseRef != "") {
+			return opts, errors.New("invalid ownership arguments")
+		}
+		if !opts.CheckPolicy && (opts.ProjectID == "" || opts.BaseRef == "" || opts.Command == CommandRecheck && (opts.Event == "" || opts.Job == "")) {
+			return opts, errors.New("ownership requires --project-id, --base-ref and for recheck --event")
+		}
+		return opts, nil
+	}
 	opts.ContextLines = 3
 	opts.DiffMode = DiffModeSemantic
 	opts.CommentMode = CommentModeFull
@@ -185,7 +216,7 @@ func Parse(args []string, stdout io.Writer) (Options, error) {
 	})
 
 	fs.Usage = func() {
-		fmt.Fprintf(stdout, "Usage:\n  møbius <diff|comment|version|clusters|doctor> [options]\n\nOptions:\n")
+		fmt.Fprintf(stdout, "Usage:\n  møbius <diff|comment|version|clusters|doctor> [options]\n  møbius <authorize|recheck> --help\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
 

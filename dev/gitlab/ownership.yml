@@ -1,0 +1,20 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+default:
+  image: mobius-lab:dev
+variables:
+  GIT_DEPTH: "0"
+  GIT_SUBMODULE_STRATEGY: none
+control:
+  script:
+    - echo "Control job must run exactly once"
+ownership:
+  resource_group: "mr-$CI_MERGE_REQUEST_IID"
+  allow_failure: false
+  script:
+    - sleep 6
+    - GITLAB_API_TOKEN="$READ_TOKEN" mobius authorize --project-id PROJECT_NUMBER --base-ref main --gitlab-base-url http://gitlab.test:8088/api/v4 --publish --output-dir .mobius-out
+  artifacts:
+    when: always
+    paths: [.mobius-out/authorization.json]

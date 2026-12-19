@@ -94,6 +94,11 @@ This is the recommended production path:
 
 Detailed pipeline setup is in the [GitLab CI guide](docs/gitlab-ci.md).
 
+For cluster ownership checks, see [GitLab CE authorization](docs/authorization-plan.md).
+`mobius authorize --publish` puts approval status at the top of the MR description
+and explains missing approvals in one comment. A trusted `mobius recheck` job
+responds to approval, withdrawal and ownership policy webhooks.
+
 For a repository that contains a single Helm chart instead of a cluster apps layout, use chart mode:
 
 ```bash

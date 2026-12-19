@@ -1,0 +1,76 @@
+# Local GitLab CE approval experiment
+
+Run from the repository root on Apple Silicon with Colima, Docker Compose v2
+and Python 3. No Go build, Kubernetes cluster or production credentials are
+needed. The lab uses an independent Colima profile with 4 CPUs, 8 GiB of RAM
+and a 35 GiB virtual disk. It leaves the active Docker context alone.
+
+```sh
+make lab-up
+make lab-test
+make lab-ownership
+make lab-status
+make lab-down
+```
+
+The first start downloads the images, initializes CE and registers the Docker
+Runner. Allow several minutes. Each test creates two private projects and
+merges a dummy MR in the new GitOps project. Run one experiment at a time.
+Stopping preserves all projects and volumes. Start again with `make lab-up`.
+
+[Local GitLab](http://127.0.0.1:8088) listens on loopback. GitLab-generated
+links use `gitlab.test:8088` inside the lab. For browser navigation map
+`gitlab.test` to `127.0.0.1` locally. No hosts-file change is needed for API
+tests. For interactive access, retrieve the initial root password privately
+from `/etc/gitlab/initial_root_password` inside the GitLab container before
+GitLab removes it. Automated tests use separate API credentials.
+
+## Version selection
+
+The defaults in [compose.yaml](compose.yaml) are CE `19.7.0-ce.0` and Runner
+`alpine-v19.7.0`. Override them with environment variables, for example
+
+```sh
+GITLAB_VERSION=19.7.0-ce.0 RUNNER_VERSION=alpine-v19.7.0 make lab-up
+```
+
+Use tags that publish ARM64 images. Follow GitLab's supported upgrade path
+for an existing data volume. Use fresh volumes for downgrades.
+
+## What the experiment does
+
+- Bootstrap a local instance runner, author, reviewer, policy administrator
+  and separate read, publication and retry accounts. Allow
+  webhooks to reach only the lab host on port 8088 in the local network
+  allowlist. Disable signups. The Runner manager uses the VM's Docker socket.
+- Configure a protected main branch with fast-forward Developer merges, no direct pushes,
+  mandatory pipelines, and an external CI definition from the trusted project.
+- Run a control job and a required [ownership fixture](gitops.yml) querying
+  live approvals. The fixture pauses for ten seconds to make running retries
+  observable. It recognizes one reviewer and implements no ownership policy.
+- Deliver real MR webhooks to the trusted project's pipeline trigger.
+  [dispatch.py](dispatch.py) filters events and retries the latest ownership
+  job through the API. Other MR events can create no-op dispatcher pipelines.
+- Verify rejection before approval, mergeability after approval, rejection
+  during and after withdrawal processing, and successful merge after another
+  approval. Verify one control execution and four ownership attempts in one
+  MR pipeline. Inspect the latest project pair with `make lab-status`.
+
+## Test the compiled commands
+
+`make lab-test` retains the Python proof of concept. `make lab-ownership`
+cross-compiles the current Go CLI for Linux ARM64, builds a local image,
+and runs real `authorize` and `recheck` jobs. It creates private fixtures
+and checks group approval, withdrawal, reapproval, a single note, the top
+description line and preservation of the author's text and report. It also
+tests automatic creator authorization, a proposed self-grant, rejection of a
+non-admin approval on the self-grant, an admin override,
+a new commit after approval and revocation on a protected target push.
+The suite deliberately merges test MRs. It requires no Kubernetes cluster.
+
+The lab uses disposable identities, HTTP on a private Docker network and
+short-lived tokens. Keep `.state.json` private (ignored, mode 0600). After
+seven days run a new test to provision fresh credentials and projects.
+Do not use these fixtures on a shared instance. The Python scripts are
+deliberately limited to sequential events in the lab. See the
+[ownership guide](../../docs/authorization-plan.md) for deployment settings.

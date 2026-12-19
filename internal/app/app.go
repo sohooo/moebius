@@ -9,11 +9,13 @@ import (
 	"io"
 	"os"
 
+	"github.com/sohooo/moebius/internal/authorize"
 	"github.com/sohooo/moebius/internal/buildinfo"
 	"github.com/sohooo/moebius/internal/cli"
 	"github.com/sohooo/moebius/internal/comment"
 	"github.com/sohooo/moebius/internal/diff"
 	"github.com/sohooo/moebius/internal/output"
+	"github.com/sohooo/moebius/internal/recheck"
 	"github.com/sohooo/moebius/internal/report"
 )
 
@@ -41,6 +43,12 @@ func run(args []string, stdout io.Writer) error {
 			return nil
 		}
 		return err
+	}
+	if opts.Command == cli.CommandAuthorize {
+		return authorize.Run(context.Background(), opts, stdout)
+	}
+	if opts.Command == cli.CommandRecheck {
+		return recheck.Run(context.Background(), opts, stdout)
 	}
 	if opts.Command == cli.CommandVersion {
 		fmt.Fprint(stdout, buildinfo.String())

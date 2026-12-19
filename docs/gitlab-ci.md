@@ -2,6 +2,9 @@
 
 [Back to documentation index](index.md)
 
+To enforce ownership alongside the report, follow the [GitLab CE ownership setup](authorization-plan.md#5-configure-gitlab-ce).
+Give both jobs the same per-MR resource group so concurrent description updates cannot overwrite one another.
+
 ## Purpose
 
 `møbius` is intended to run inside a GitLab merge request pipeline for GitOps cluster repositories and single Helm chart repositories. The MR report answers one reviewer question:
