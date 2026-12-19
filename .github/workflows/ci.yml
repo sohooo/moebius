@@ -17,6 +17,7 @@ jobs:
           go-version-file: go.mod
       - run: python3 -m unittest discover -s scripts/security -p 'test_*.py'
       - run: python3 -m unittest discover -s scripts/release -p 'test_*.py'
+      - run: make lab-check
       - run: make schema-verify verify
       - uses: ./.github/actions/security-tools
       - run: make vulncheck

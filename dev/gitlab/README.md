@@ -1,13 +1,17 @@
 # Local GitLab CE approval experiment
 
 Run from the repository root on Apple Silicon with Colima, Docker Compose v2
-and Python 3. The compiled ownership suite also requires the Go toolchain from
+and Python 3.11+ (for `tomllib`). The compiled ownership suite also requires the Go toolchain from
 [go.mod](../../go.mod). The Python experiment runs without Go. Neither
-suite requires Kubernetes or production credentials. The lab uses an independent Colima profile with 4 CPUs, 8 GiB of RAM
-and a 35 GiB virtual disk. It leaves the active Docker context alone.
+suite requires Kubernetes or production credentials. The dedicated `mobius`
+profile uses 4 CPUs, 8 GiB of RAM and a 35 GiB virtual disk. Commands select
+`colima-mobius` explicitly. Colima can reset the active context to `default`
+when stopping the VM. Use `docker context use colima-mobius` after startup
+if you want to use that context for other Docker commands.
 
 ```sh
 make lab-up
+make lab-doctor
 make lab-test
 make lab-ownership
 make lab-status
@@ -25,6 +29,40 @@ links use `gitlab.test:8088` inside the lab. For browser navigation map
 tests. For interactive access, retrieve the initial root password privately
 from `/etc/gitlab/initial_root_password` inside the GitLab container before
 GitLab removes it. Automated tests use separate API credentials.
+
+## Isolation and maintenance
+
+For an existing profile, finish any running jobs, then run `make lab-down`
+and `make lab-up` once. Colima ignores new startup flags on a running VM.
+The profile runs native ARM64 Docker on Apple Virtualization.framework with
+Kubernetes, host filesystem sharing, agent forwarding, x86 emulation and
+LAN addressing disabled. Docker receives the compiled binary through the
+build context. GitLab and Runner data stay in named VM volumes.
+
+Only the runner manager needs the guest Docker socket. Jobs are unprivileged,
+cannot gain privileges via setuid, and use only `python:3.13-alpine` or
+`mobius-lab:dev`. The lab sets the service limit to zero and disables persistent runner caching.
+Job containers still have isolated build and cache directories.
+Startup applies these settings to the lab's stock Docker runner. If it finds
+a custom runner or unexpected mounts, inspect the configuration instead of
+overwriting it. This is a trusted test instance. Jobs share its Docker network
+and can reach the internet. Never run untrusted projects or use production
+credentials here.
+
+| Command | Behavior |
+| --- | --- |
+| `make lab-doctor` | Check the profile, Docker endpoint, runtime versions, available disk, loopback access, private state file and runner. Both live suites run this first. |
+| `make lab-check` | Run offline maintenance tests without Docker. |
+| `make lab-update` | With the lab running and idle, stop Compose services, run `colima update --profile mobius`, restart the same containers and verify readiness. This updates the guest Docker runtime. Host Homebrew packages, Ubuntu system updates and GitLab versions are separate. |
+| `make lab-clean` | Preview previously completed test pairs. No deletion by default. |
+| `make lab-clean LAB_CLEAN=abcdef` | Replace `abcdef` with one listed suffix to request deletion of both disposable GitLab projects. Checks both IDs, names, visibility and active work before deletion. |
+| `make lab-clean LAB_CLEAN=cache` | Prune unused build cache older than seven days on the dedicated lab builder. |
+
+Run one operation at a time. Back up important data before upgrades. Cleanup
+keeps the most recent pair, projects from before tracking began, incomplete
+runs, groups, users and Docker volumes. Keep `.state.json` with its corresponding
+instance. Deletion timing follows the GitLab instance's retention settings.
+Use `make lab-down` to release RAM without removing persistent data.
 
 ## Version selection
 

@@ -24,28 +24,44 @@ $(BINARY): $(GOFILES) go.mod go.sum
 test:
 	$(GO) test $(PKGS)
 
-.PHONY: lab-up lab-test lab-ownership lab-status lab-down
+.PHONY: lab-up lab-test lab-ownership lab-status lab-down lab-doctor lab-update lab-clean lab-check
 LAB_COMPOSE := docker --context colima-mobius compose -p mobius-lab -f dev/gitlab/compose.yaml
+LAB := python3 -u dev/gitlab/lab.py
 
 lab-up:
-	colima start mobius --cpu 4 --memory 8 --disk 35 --arch aarch64 --vm-type vz --activate=false
+	colima start mobius --cpu 4 --memory 8 --disk 35 --arch aarch64 --vm-type vz --runtime docker \
+		--activate=false --mount none --mount-inotify=false --ssh-agent=false --ssh-config=false \
+		--network-address=false --network-host-addresses=false --vz-rosetta=false --binfmt=false --kubernetes=false
+	$(LAB) profile
 	$(LAB_COMPOSE) up -d
-	python3 -u dev/gitlab/lab.py init
+	$(LAB) init
 
-lab-test:
-	python3 -u dev/gitlab/lab.py test
+lab-doctor:
+	$(LAB) doctor
 
-lab-ownership:
+lab-update:
+	$(LAB) update
+
+lab-clean:
+	$(LAB) clean
+
+lab-check:
+	python3 -m unittest discover -s dev/gitlab -p 'test_*.py'
+
+lab-test: lab-doctor
+	$(LAB) test
+
+lab-ownership: lab-doctor
 	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -o bin/lab/mobius ./cmd/mobius
 	docker --context colima-mobius build --pull --no-cache -t mobius-lab:dev -f dev/gitlab/Dockerfile bin/lab
-	python3 -u dev/gitlab/lab.py ownership
+	$(LAB) ownership
 
 lab-status:
 	$(LAB_COMPOSE) ps
-	python3 -u dev/gitlab/lab.py status
+	$(LAB) status
 
 lab-down:
-	$(LAB_COMPOSE) stop
+	$(LAB_COMPOSE) stop -t 120
 	colima stop mobius
 
 fmt:
@@ -98,6 +114,10 @@ help:
 		'schema-sync Import schema sources and regenerate the embedded schema bundle' \
 		'schema-verify Verify the embedded schema bundle is up to date' \
 		'verify  Format, test, and build' \
+		'lab-up / lab-down   Start or stop the isolated GitLab CE lab' \
+		'lab-doctor / lab-update   Check the running lab or update its Docker runtime' \
+		'lab-clean   Preview cleanup of retired test projects and unused build cache' \
+		'lab-check / lab-test / lab-ownership   Offline checks, webhook demo, or end-to-end suite' \
 		'clean   Remove the built binary'
 
 .PHONY: vulncheck

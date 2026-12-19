@@ -12,15 +12,33 @@ import time
 import urllib.error
 import urllib.request
 
+if __package__:
+    from . import maintenance
+else:
+    import maintenance
+
 HERE = Path(__file__).resolve().parent
 os.chdir(HERE)
-COMPOSE = ["docker", "--context", "colima-mobius", "compose", "-p", "mobius-lab"]
+COMPOSE = maintenance.COMPOSE
 BASE = "http://127.0.0.1:8088"
 IDENTITIES = ("author", "reviewer", "robot", "publisher", "adminowner", "reader")
 STATE = Path(".state.json")
 os.umask(0o077)
+if STATE.is_symlink() or (
+    STATE.exists() and (not STATE.is_file() or STATE.stat().st_mode & 0o077)
+):
+    raise SystemExit("Require a private regular .state.json file (chmod 600)")
 s = json.loads(STATE.read_text()) if STATE.exists() else {}
-http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keep local API headers on the configured loopback endpoint."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
 
 def save():
@@ -112,6 +130,7 @@ gitlab-runner register --non-interactive --url http://gitlab.test:8088 --executo
             )
         s["registered"] = runner["id"]
         save()
+    maintenance.restrict_runner()
     for name in IDENTITIES:
         if name in s:
             continue
@@ -312,6 +331,7 @@ scopes:
     s["mr"] = g + "/merge_requests/" + str(mr["iid"])
     save()
     print(mr["web_url"].replace("http://gitlab.test:8088", BASE))
+    return suffix
 
 
 def jobs():
@@ -555,9 +575,33 @@ def policy_push():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["init", "status", "test", "ownership"])
+    parser.add_argument(
+        "command",
+        choices=[
+            "init",
+            "status",
+            "test",
+            "ownership",
+            "doctor",
+            "update",
+            "profile",
+            "clean",
+        ],
+    )
     args = parser.parse_args()
-    if args.command == "status":
+    if args.command == "profile":
+        maintenance.profile()
+    elif args.command == "doctor":
+        maintenance.doctor(ready, STATE)
+    elif args.command == "update":
+        maintenance.update()
+        wait("local CE readiness", ready, 600)
+        maintenance.doctor(ready, STATE)
+    elif args.command == "clean":
+        maintenance.clean(s, api)
+        if os.getenv("LAB_CLEAN") not in (None, "", "cache"):
+            save()
+    elif args.command == "status":
         if "mr" in s:
             status()
         else:
@@ -566,8 +610,13 @@ if __name__ == "__main__":
         init()
         if args.command in ("test", "ownership"):
             real = args.command == "ownership"
-            setup(real)
+            suffix = setup(real)
             experiment(real)
             if real:
                 revisions()
                 policy_push()
+            s.setdefault("completed", {})[suffix] = {
+                "policy": s["policy"],
+                "gitops": s["gitops"],
+            }
+            save()
