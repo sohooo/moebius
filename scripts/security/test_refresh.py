@@ -41,8 +41,10 @@ class RefreshTests(unittest.TestCase):
                 (folder / 'image.json').write_text(json.dumps(report))
                 if arch == 'amd64':
                     self.assertEqual(findings(root, 'v1.4.8'), {'amd64': []})
-                    with self.assertRaises(FileNotFoundError):
-                        findings(root, 'v1.4.9')
+                    self.assertEqual(findings(root, 'v1.5.0'), {'amd64': []})
+                    for tag in ('v1.4.9', 'v1.5.1'):
+                        with self.assertRaises(FileNotFoundError):
+                            findings(root, tag)
             self.assertFalse(plan('v1.2.3', 'digest', findings(root), None)[0])
             report['Results'][1]['Vulnerabilities'] = [v, v]
             (folder / 'image.json').write_text(json.dumps(report))

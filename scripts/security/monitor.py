@@ -16,7 +16,7 @@ UTC = dt.timezone.utc
 
 
 def image_arches(base):
-    return ('amd64',) if base == 'v1.4.8' else ('amd64', 'arm64')
+    return ('amd64',) if base in ('v1.4.8', 'v1.5.0') else ('amd64', 'arm64')
 
 
 def json_stream(text):

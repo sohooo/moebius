@@ -96,7 +96,7 @@ jobs:
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           refs=()
           arches=(amd64 arm64)
-          if [[ "$VERSION" == v1.4.8 ]]; then arches=(amd64); fi
+          if [[ "$VERSION" == v1.4.8 || "$VERSION" == v1.5.0 ]]; then arches=(amd64); fi
           for arch in "${arches[@]}"; do
             candidate="${IMAGE}:candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${arch}"
             docker buildx build --pull --no-cache --platform "linux/$arch" --push \
