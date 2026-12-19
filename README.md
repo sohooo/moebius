@@ -8,6 +8,8 @@ It renders the effective Helm-based cluster configuration at:
 
 Then it compares both rendered results chart by chart and resource by resource, so reviewers can see what the merge request would actually change in the cluster.
 
+For GitLab CE monorepos, [set up cluster owner approvals](docs/ownership.md) to require review only for paths the author does not own.
+
 > The name comes from *StarCraft*: the Moebius Foundation was a formerly legitimate research group focused on archaeology. It explored sites created by a race older than the protoss, including Research Site KL-2.
 
 ## Installation
@@ -94,7 +96,7 @@ This is the recommended production path:
 
 Detailed pipeline setup is in the [GitLab CI guide](docs/gitlab-ci.md).
 
-For cluster ownership checks, see [GitLab CE authorization](docs/authorization-plan.md).
+For cluster ownership checks, see [architecture and decisions](docs/authorization-plan.md#architecture-and-decisions).
 `mobius authorize --publish` puts approval status at the top of the MR description
 and explains missing approvals in one comment. A trusted `mobius recheck` job
 responds to approval, withdrawal and ownership policy webhooks.

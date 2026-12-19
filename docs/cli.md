@@ -16,7 +16,21 @@ This page summarizes the commands and flags most users need. Run `mobius --help`
 | `mobius authorize` | Check owner approvals, publish the decision with `--publish`, or validate local `owners.yaml` with `--check-policy`. |
 | `mobius recheck` | Dispatch approval and policy webhook events from a trusted CI project. |
 
-See [ownership checks](authorization-plan.md) for the separate command flags, credentials and pipeline configuration.
+## Ownership flags
+
+Follow the [admin setup](ownership.md) for credentials and CI examples.
+These two commands have separate flag sets. Use `mobius authorize --help` or
+`mobius recheck --help` for their installed versions.
+
+| Mode | Required flags | Optional flags |
+| --- | --- | --- |
+| Local policy validation | `authorize --check-policy --gitlab-base-url URL` | None |
+| Required MR job | `authorize --gitlab-base-url URL --project-id ID --base-ref BRANCH` | `--publish`, `--output-dir DIR` |
+| Webhook dispatch | `recheck --gitlab-base-url URL --project-id ID --base-ref BRANCH --event FILE` | `--job NAME` defaults to `mobius-authorize` |
+
+Use the API v4 URL and numeric GitOps project ID. A pending decision and
+an evaluation error both fail the MR job. A successful dispatch only
+confirms event handling. The authorization job determines the outcome.
 
 ## Common Flags
 

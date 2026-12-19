@@ -39,8 +39,8 @@ Notes:
 ## Release Policy
 
 - use semver tags
-- stay on `v0.x.y` while the CLI/output surface is still evolving
-- do not rely on `latest` for GHCR during `v0`
+- use a minor version for backward-compatible features and a patch for fixes
+- prepare custom release notes in `scripts/release/vX.Y.Z.md` before tagging
 - use explicit image tags in CI
 
 ## Maintainer Checklist
@@ -48,7 +48,7 @@ Notes:
 For each release:
 
 1. run `make schema-verify`
-2. run `make verify`
+2. run `make verify vulncheck` and the [ownership lab](../dev/gitlab/README.md) for changes to authorization
 3. create a semver git tag on `master`
 4. push `master`
 5. push the tag

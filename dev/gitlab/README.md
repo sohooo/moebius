@@ -1,8 +1,9 @@
 # Local GitLab CE approval experiment
 
 Run from the repository root on Apple Silicon with Colima, Docker Compose v2
-and Python 3. No Go build, Kubernetes cluster or production credentials are
-needed. The lab uses an independent Colima profile with 4 CPUs, 8 GiB of RAM
+and Python 3. The compiled ownership suite also requires the Go toolchain from
+[go.mod](../../go.mod). The Python experiment runs without Go. Neither
+suite requires Kubernetes or production credentials. The lab uses an independent Colima profile with 4 CPUs, 8 GiB of RAM
 and a 35 GiB virtual disk. It leaves the active Docker context alone.
 
 ```sh

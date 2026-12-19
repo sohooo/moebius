@@ -1,12 +1,34 @@
 # GitLab CE ownership checks with `mobius authorize` and `mobius recheck`
 
-[Documentation index](index.md) · [Policy](#2-define-the-repository-policy) · [CI setup](#5-configure-gitlab-ce)
+[Admin setup](ownership.md) · [Documentation index](index.md) · [Policy](#2-define-the-repository-policy) · [CI setup](#5-configure-gitlab-ce)
 
 Keep the GitOps monorepo. An owner can change their own files without waiting
 for review. For every other scope, one owner must approve in GitLab. An existing
 administrator can authorize the entire MR. The existing Helm report stays in
 the MR description. A managed line at the very top shows the decision, pending
 scopes, job and head commit. A separate comment explains who still needs to approve.
+
+## Architecture and decisions
+
+```mermaid
+flowchart LR
+  A["GitOps MR pipeline"] --> B["mobius authorize"]
+  C["Protected owners.yaml and Git trees"] --> B
+  D["Live GitLab identities and approvals"] --> B
+  B --> E["Required job result"]
+  B --> F["MR description and note"]
+  G["MR or target push webhook"] --> H["Trusted project trigger"]
+  H --> I["mobius recheck"]
+  I -->|Retry current gate| B
+```
+
+| Decision | Reason and trade-off |
+| --- | --- |
+| Keep policy in the GitOps repository | Everyone can review the rules. Reading the protected version prevents a proposed grant from authorizing itself. |
+| Evaluate Git paths before rendering | Both sides of a rename and files outside the Helm report count. Shared inputs need explicit rules. |
+| Resolve bare names on each run | Admins can read the policy without looking up IDs. Renames and name reuse require review. |
+| Use GitLab approvals and a required job | No merge service holds merge authority. Revocation depends on webhook processing. |
+| Retry only authorization in a separate trusted project | Helm jobs usually run once. The dispatcher's retry credential stays out of MR jobs. |
 
 ## What the gate guarantees
 
@@ -198,8 +220,9 @@ description nor the note provides authorization evidence.
 >
 > Approve in GitLab to trigger another check. Head `a1b2c3d` · Policy on main `f4e5d6c`
 
-Include matched paths and rules in a collapsible section, policy validation
-and admin override details when applicable, plus a link to the job. Write
+The note includes matched paths and rules in a collapsible section, policy validation
+and admin override details when applicable. The description links to the job.
+With `--output-dir .mobius-out`, the job writes
 `.mobius-out/authorization.json` with schema version, project/MR, pipeline/job,
 SHAs, policy digest, actor IDs, scope decisions, reasons and evaluation time.
 Do not include tokens or webhook bodies. Treat requested publication failures
@@ -263,7 +286,7 @@ Ensure every MR pipeline includes the gate, with no path-based exclusions.
 Set `resource_group: "ownership-$CI_MERGE_REQUEST_IID"` on the existing
 `mobius comment` job as well. GitLab writes the entire description on update.
 The shared resource group serializes the two writers. Use an MR-only workflow
-and disable the image entrypoint for GitLab's shell executor inside Docker.
+and clear the container entrypoint for GitLab's Docker executor.
 
 Illustrative addition to the external CI file, using the existing test stage.
 Replace image placeholders with a released digest. The example assumes
@@ -277,6 +300,8 @@ mobius-authorize:
     entrypoint: [""]
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  dependencies: []
+  cache: []
   allow_failure: false
   resource_group: "ownership-$CI_MERGE_REQUEST_IID"
   variables:
@@ -306,7 +331,7 @@ mobius-recheck:
     - mobius recheck --gitlab-base-url https://gitlab.example.com/api/v4 --event "$TRIGGER_PAYLOAD" --project-id 123 --base-ref main --job mobius-authorize
 ```
 
-Create a pipeline trigger token in the trusted project. Configure the GitOps
+Create a pipeline trigger token for each hook in the trusted project. Configure the GitOps
 project's MR events and target-branch push events to POST to
 `https://gitlab.example.com/api/v4/projects/42/ref/main/trigger/pipeline?token=TOKEN`.
 Filter the push hook to the protected branch in GitLab. CE 19.7 can replace
